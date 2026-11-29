@@ -48,7 +48,7 @@
   become: false
   ansible.builtin.command: >-
     {{ target_home }}/.cargo/bin/rustup toolchain install
-    {{ rust_version }} --profile default
+    {{ rust_version }} --profile default --component rust-analyzer
   environment:
     HOME: "{{ target_home }}"
     CARGO_HOME: "{{ target_home }}/.cargo"
@@ -63,6 +63,36 @@
     CARGO_HOME: "{{ target_home }}/.cargo"
     RUSTUP_HOME: "{{ target_home }}/.rustup"
   when: rust_needs_update
+
+- name: Detect the rust-analyzer component
+  become: false
+  ansible.builtin.command: >-
+    {{ target_home }}/.cargo/bin/rustup component list
+    --installed --toolchain {{ rust_version }}
+  environment:
+    HOME: "{{ target_home }}"
+    CARGO_HOME: "{{ target_home }}/.cargo"
+    RUSTUP_HOME: "{{ target_home }}/.rustup"
+  register: rust_components_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install rust-analyzer for Rust {{ rust_version }}
+  become: false
+  ansible.builtin.command: >-
+    {{ target_home }}/.cargo/bin/rustup component add rust-analyzer
+    --toolchain {{ rust_version }}
+  environment:
+    HOME: "{{ target_home }}"
+    CARGO_HOME: "{{ target_home }}/.cargo"
+    RUSTUP_HOME: "{{ target_home }}/.rustup"
+  when: >-
+    rust_components_before.rc != 0 or
+    rust_components_before.stdout_lines
+    | select('match', '^rust-analyzer(?:-|$)')
+    | list
+    | length == 0
 
 - name: Remove rustup-init script after install
   become: false
@@ -83,6 +113,20 @@
      )))
   check_mode: false
 
+- name: Verify rust-analyzer
+  become: false
+  ansible.builtin.command: >-
+    {{ target_home }}/.cargo/bin/rustup run
+    {{ rust_version }} rust-analyzer --version
+  environment:
+    HOME: "{{ target_home }}"
+    CARGO_HOME: "{{ target_home }}/.cargo"
+    RUSTUP_HOME: "{{ target_home }}/.rustup"
+  register: rust_analyzer_version
+  changed_when: false
+  failed_when: not ansible_check_mode and rust_analyzer_version.rc != 0
+  check_mode: false
+
 - name: Show the installed Rust version
   ansible.builtin.debug:
     msg:
@@ -90,3 +134,10 @@
       requested: "{{ rust_version }}"
       installed: "{{ rust_version_after.stdout }}"
   when: rust_version_after.rc == 0
+
+- name: Show the installed rust-analyzer version
+  ansible.builtin.debug:
+    msg:
+      tool: rust-analyzer
+      installed: "{{ rust_analyzer_version.stdout }}"
+  when: rust_analyzer_version.rc == 0
