@@ -15,3 +15,21 @@ opencode
 homebrew
 nvim.log
 /vscode/settings.local.json
+
+
+# Fedora specific
+Code
+evolution
+go
+gtk-3.0
+goa-1.0
+mozilla
+pulse
+org.gnome.Ptyxis
+dconf
+user-dirs.*
+monitors.xml*
+ibus
+gnome-initial-setup-done
+background
+.gsd-keyboard.settings-ported
